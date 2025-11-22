@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetPulse - Live Network Traffic Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="logo">
+                    <span class="pulse-icon"></span>
+                    NetPulse
+                </h1>
+                <p class="tagline">Live Network Traffic Analyzer</p>
+            </div>
+            <div class="header-controls">
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Control Panel -->
+        <section class="control-panel">
+            <div class="control-group">
+                <button id="startBtn" class="btn btn-primary">
+                    <span class="btn-icon">▶</span>
+                    Start Capture
+                </button>
+                <button id="stopBtn" class="btn btn-danger" disabled>
+                    <span class="btn-icon">■</span>
+                    Stop Capture
+                </button>
+                <button id="clearBtn" class="btn btn-secondary">
+                    <span class="btn-icon">✕</span>
+                    Clear Data
+                </button>
+            </div>
+            <div class="capture-info" id="captureInfo">
+                <span class="info-label">Status:</span>
+                <span class="info-value" id="captureStatus">Idle</span>
+            </div>
+        </section>
+
+        <!-- Statistics Dashboard -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon packets-icon"></div>
+                <div class="stat-content">
+                    <h3 class="stat-value" id="totalPackets">0</h3>
+                    <p class="stat-label">Total Packets</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon bytes-icon"></div>
+                <div class="stat-content">
+                    <h3 class="stat-value" id="totalBytes">0 KB</h3>
+                    <p class="stat-label">Data Captured</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon rate-icon"></div>
+                <div class="stat-content">
+                    <h3 class="stat-value" id="packetsPerSecond">0</h3>
+                    <p class="stat-label">Packets/Second</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon duration-icon"></div>
+                <div class="stat-content">
+                    <h3 class="stat-value" id="captureDuration">0s</h3>
+                    <p class="stat-label">Capture Duration</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Section -->
+        <section class="charts-section">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h2>Protocol Distribution</h2>
+                </div>
+                <canvas id="protocolChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h2>Top Ports</h2>
+                </div>
+                <canvas id="portsChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Real-time Packet Stream -->
+        <section class="data-section">
+            <div class="section-header">
+                <h2>Live Packet Stream</h2>
+                <span class="packet-counter" id="streamCounter">0 packets</span>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Time</th>
+                            <th>Protocol</th>
+                            <th>Source</th>
+                            <th>Destination</th>
+                            <th>Length</th>
+                            <th>Info</th>
+                        </tr>
+                    </thead>
+                    <tbody id="packetTableBody">
+                        <tr class="no-data">
+                            <td colspan="7">No packets captured yet. Start capture to begin monitoring.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- DNS Queries -->
+        <section class="data-section">
+            <div class="section-header">
+                <h2>DNS Queries</h2>
+                <span class="packet-counter" id="dnsCounter">0 queries</span>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source IP</th>
+                            <th>Query</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dnsTableBody">
+                        <tr class="no-data">
+                            <td colspan="3">No DNS queries detected.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- HTTP Requests -->
+        <section class="data-section">
+            <div class="section-header">
+                <h2>HTTP Requests</h2>
+                <span class="packet-counter" id="httpCounter">0 requests</span>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Method</th>
+                            <th>Host</th>
+                            <th>Path</th>
+                            <th>Source IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="httpTableBody">
+                        <tr class="no-data">
+                            <td colspan="5">No HTTP requests detected.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Suspicious Activities -->
+        <section class="data-section alert-section">
+            <div class="section-header">
+                <h2>Suspicious Activities</h2>
+                <span class="alert-badge" id="alertCount">0 alerts</span>
+            </div>
+            <div class="alerts-container" id="alertsContainer">
+                <div class="no-alerts">No suspicious activities detected.</div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>NetPulse v1.0 - Live Network Traffic Analyzer | Requires administrator privileges for packet capture</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
